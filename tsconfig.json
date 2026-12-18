@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./modules/domain" },
+    { "path": "./modules/persistence" },
     { "path": "./apps/ingestion-api" }
   ]
 }
