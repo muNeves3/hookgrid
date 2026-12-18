@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": [
+    "modules/*/test/**/*.ts",
+    "apps/*/test/**/*.ts",
+    "tests/**/*.ts"
+  ]
+}

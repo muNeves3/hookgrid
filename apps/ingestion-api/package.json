@@ -1,0 +1,16 @@
+{
+  "name": "@hookgrid/ingestion-api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hookgrid/domain": "workspace:*",
+    "fastify": "^5.12.10",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/server.js",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
+  }
+}

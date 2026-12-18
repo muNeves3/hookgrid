@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "postgres-local-ro": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "<pacote-mcp-postgres>",
+        "postgresql://hookgrid_ro:readonly_pass@localhost:5432/hookgrid"
+      ]
+    },
+    "docs-lookup": {
+      "command": "npx",
+      "args": ["-y", "<pacote-mcp-docs>"]
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "hookgrid",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck:tests": "tsc -p tsconfig.test.json",
+    "verify:fast": "pnpm build && pnpm typecheck:tests && pnpm lint && pnpm depcruise && pnpm test:unit",
+    "clean": "rm -rf modules/*/dist apps/*/dist modules/*/tsconfig.tsbuildinfo apps/*/tsconfig.tsbuildinfo",
+    "lint": "eslint .",
+    "depcruise": "depcruise apps modules --config .dependency-cruiser.cjs",
+    "test:unit": "vitest run",
+    "test:integration": "vitest run tests/integration --testTimeout 60000",
+    "test:chaos": "vitest run tests/chaos --testTimeout 60000",
+    "verify": "pnpm verify:fast && pnpm test:integration"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "fast-check": "^5.0.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}
