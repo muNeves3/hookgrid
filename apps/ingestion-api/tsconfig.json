@@ -5,5 +5,9 @@
     "outDir": "dist"
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../../modules/domain" }]
+  "references": [
+    { "path": "../../modules/domain" },
+    { "path": "../../modules/contracts" },
+    { "path": "../../modules/persistence" }
+  ]
 }

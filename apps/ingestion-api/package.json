@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@hookgrid/contracts": "workspace:*",
     "@hookgrid/domain": "workspace:*",
+    "@hookgrid/persistence": "workspace:*",
     "fastify": "^5.12.10",
     "zod": "^4.6.7"
   },

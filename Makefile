@@ -27,7 +27,13 @@ test-load:
 	k6 run tests/load/baseline.js
 
 dev-api:
-	pnpm build && pnpm --filter @hookgrid/ingestion-api start
+	pnpm build
+	@if [ -f .env ]; then \
+		node --env-file=.env apps/ingestion-api/dist/server.js; \
+	else \
+		echo "Note: .env not found; using defaults from .env.example (copy .env.example to .env to customize)"; \
+		node --env-file=.env.example apps/ingestion-api/dist/server.js; \
+	fi
 
 .PHONY: ps logs migrate psql psql-ro kafka-topics reset-infra
 

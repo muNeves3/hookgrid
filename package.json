@@ -13,12 +13,13 @@
     "lint": "eslint .",
     "depcruise": "depcruise apps modules --config .dependency-cruiser.cjs",
     "test:unit": "vitest run",
-    "test:integration": "vitest run tests/integration --testTimeout 60000",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:chaos": "vitest run tests/chaos --testTimeout 60000",
     "verify": "pnpm verify:fast && pnpm test:integration"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "^26.6.12",
     "dependency-cruiser": "^18.9.1",
     "eslint": "^10.17.0",
