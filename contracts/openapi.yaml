@@ -1,0 +1,746 @@
+openapi: 3.1.0
+info:
+  title: HookGrid Ingestion API
+  version: 0.2.0
+  description: >
+    Multi-tenant webhook ingestion and endpoint management API for HookGrid.
+    Provides transactional event ingestion (events + deliveries + outbox),
+    idempotency key enforcement, W3C traceparent propagation, and RFC 9457
+    Problem Details error responses.
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+security: []
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: Liveness probe
+      tags: [Health]
+      responses:
+        "200":
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, initialEventStatus]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  service:
+                    type: string
+                    const: ingestion-api
+                  initialEventStatus:
+                    type: string
+                    const: PENDING
+
+  /readyz:
+    get:
+      operationId: getReadyz
+      summary: Readiness probe checking PostgreSQL connectivity
+      tags: [Health]
+      responses:
+        "200":
+          description: Service is ready to receive traffic
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ready
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /admin/tenants:
+    post:
+      operationId: createTenant
+      summary: Create a new tenant and issue its initial API key
+      description: >
+        Creates a tenant and returns its plaintext API key once. Only the
+        SHA-256 hash is persisted.
+      tags: [Admin]
+      security:
+        - AdminApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/TraceparentHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTenantRequest"
+      responses:
+        "201":
+          description: Tenant created
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateTenantResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /endpoints:
+    post:
+      operationId: createEndpoint
+      summary: Register a webhook destination endpoint
+      description: >
+        Creates an endpoint for the authenticated tenant and returns its
+        plaintext HMAC signing secret once. Only the AES-256-GCM ciphertext is
+        persisted.
+      tags: [Endpoints]
+      security:
+        - TenantApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/TraceparentHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEndpointRequest"
+      responses:
+        "201":
+          description: Endpoint created
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateEndpointResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    get:
+      operationId: listEndpoints
+      summary: List endpoints for the authenticated tenant with cursor pagination
+      tags: [Endpoints]
+      security:
+        - TenantApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/TraceparentHeader"
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of endpoints to return (1..100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque base64url pagination cursor returned by a previous call
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated list of tenant endpoints (without secrets)
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListEndpointsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /endpoints/{endpointId}:
+    get:
+      operationId: getEndpoint
+      summary: Get a single endpoint belonging to the authenticated tenant
+      tags: [Endpoints]
+      security:
+        - TenantApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/TraceparentHeader"
+        - $ref: "#/components/parameters/EndpointIdPath"
+      responses:
+        "200":
+          description: Endpoint details (without secrets)
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Endpoint"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    patch:
+      operationId: updateEndpoint
+      summary: Partially update an endpoint belonging to the authenticated tenant
+      tags: [Endpoints]
+      security:
+        - TenantApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/TraceparentHeader"
+        - $ref: "#/components/parameters/EndpointIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEndpointRequest"
+      responses:
+        "200":
+          description: Updated endpoint details (without secrets)
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Endpoint"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /events:
+    post:
+      operationId: ingestEvent
+      summary: Ingest a webhook event transactionally with optional Idempotency-Key
+      tags: [Events]
+      security:
+        - TenantApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/TraceparentHeader"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestEventRequest"
+      responses:
+        "202":
+          description: Event accepted and durably committed with outbox entries
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/IdempotencyReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestEventResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/IdempotencyConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /events/{eventId}:
+    get:
+      operationId: getEvent
+      summary: Retrieve an ingested event and its delivery status summary
+      tags: [Events]
+      security:
+        - TenantApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/TraceparentHeader"
+        - $ref: "#/components/parameters/EventIdPath"
+      responses:
+        "200":
+          description: Event metadata and delivery counts grouped by status
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventWithSummaryResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    AdminApiKey:
+      type: apiKey
+      in: header
+      name: X-Admin-Key
+    TenantApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  parameters:
+    TraceparentHeader:
+      name: traceparent
+      in: header
+      required: false
+      description: W3C Trace Context traceparent header (00-<32hex>-<16hex>-<2hex>)
+      schema:
+        type: string
+        pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-supplied idempotency key (1..255 printable ASCII chars without spaces)
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: "^[\\x21-\\x7E]{1,255}$"
+    EndpointIdPath:
+      name: endpointId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EventIdPath:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  headers:
+    Traceparent:
+      description: Effective W3C traceparent propagated for this request
+      schema:
+        type: string
+        pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    IdempotencyReplayed:
+      description: Whether the response was replayed from a prior idempotent ingestion
+      schema:
+        type: string
+        enum: ["true", "false"]
+
+  responses:
+    BadRequest:
+      description: Invalid request input
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Forbidden:
+      description: Authenticated principal is not allowed to perform this action
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFound:
+      description: Resource not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    IdempotencyConflict:
+      description: Idempotency-Key already used with a different eventType or payload
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    PayloadTooLarge:
+      description: Request payload exceeds configured bodyLimit
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    UnsupportedMediaType:
+      description: Unsupported Content-Type header
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ServiceUnavailable:
+      description: Dependent service (PostgreSQL) is unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    InternalError:
+      description: Unexpected internal server error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+  schemas:
+    CreateTenantRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+    CreateTenantResponse:
+      type: object
+      required: [id, name, status, apiKey, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED]
+        apiKey:
+          type: string
+          description: Plaintext API key (returned only once upon creation)
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateEndpointRequest:
+      type: object
+      additionalProperties: false
+      required: [url, eventTypes]
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Destination HTTP/HTTPS URL without embedded credentials
+        description:
+          type: string
+          maxLength: 500
+        eventTypes:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+        rateLimitRps:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          default: 10
+        rateLimitBurst:
+          type: integer
+          minimum: 1
+          maximum: 20000
+          default: 20
+        maxConcurrency:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 5
+        maxAttempts:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+
+    UpdateEndpointRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+        description:
+          type: [string, "null"]
+          maxLength: 500
+        eventTypes:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+        rateLimitRps:
+          type: integer
+          minimum: 1
+          maximum: 10000
+        rateLimitBurst:
+          type: integer
+          minimum: 1
+          maximum: 20000
+        maxConcurrency:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        maxAttempts:
+          type: integer
+          minimum: 1
+          maximum: 20
+        status:
+          type: string
+          enum: [ACTIVE, PAUSED, DISABLED]
+
+    Endpoint:
+      type: object
+      required:
+        - id
+        - tenantId
+        - url
+        - description
+        - eventTypes
+        - rateLimitRps
+        - rateLimitBurst
+        - maxConcurrency
+        - maxAttempts
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        description:
+          type: [string, "null"]
+        eventTypes:
+          type: array
+          items:
+            type: string
+        rateLimitRps:
+          type: integer
+        rateLimitBurst:
+          type: integer
+        maxConcurrency:
+          type: integer
+        maxAttempts:
+          type: integer
+        status:
+          type: string
+          enum: [ACTIVE, PAUSED, DISABLED]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateEndpointResponse:
+      allOf:
+        - $ref: "#/components/schemas/Endpoint"
+        - type: object
+          required: [signingSecret]
+          properties:
+            signingSecret:
+              type: string
+              description: Plaintext HMAC signing secret (returned only once upon creation)
+
+    ListEndpointsResponse:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Endpoint"
+        nextCursor:
+          type: [string, "null"]
+
+    IngestEventRequest:
+      type: object
+      additionalProperties: false
+      required: [eventType, payload]
+      properties:
+        eventType:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+        payload:
+          type: object
+          additionalProperties: true
+          description: Plain JSON object representing the webhook event payload
+
+    IngestEventResponse:
+      type: object
+      required: [eventId, eventType, deliveryCount, replayed, traceId, createdAt]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+        deliveryCount:
+          type: integer
+          minimum: 0
+        replayed:
+          type: boolean
+        traceId:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+        createdAt:
+          type: string
+          format: date-time
+
+    DeliveryStatusSummary:
+      type: object
+      required: [PENDING, ENQUEUED, DELIVERING, SUCCEEDED, RETRY_SCHEDULED, DLQ]
+      properties:
+        PENDING:
+          type: integer
+          minimum: 0
+        ENQUEUED:
+          type: integer
+          minimum: 0
+        DELIVERING:
+          type: integer
+          minimum: 0
+        SUCCEEDED:
+          type: integer
+          minimum: 0
+        RETRY_SCHEDULED:
+          type: integer
+          minimum: 0
+        DLQ:
+          type: integer
+          minimum: 0
+
+    EventWithSummaryResponse:
+      type: object
+      required: [id, eventType, idempotencyKey, traceparent, createdAt, deliverySummary]
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+        idempotencyKey:
+          type: [string, "null"]
+        traceparent:
+          type: [string, "null"]
+        createdAt:
+          type: string
+          format: date-time
+        deliverySummary:
+          $ref: "#/components/schemas/DeliveryStatusSummary"
+
+    ProblemDetails:
+      type: object
+      description: RFC 9457 Problem Details object
+      required: [type, title, status, detail, instance, code]
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://hookgrid.dev/problems/validation-error
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+            - UNAUTHORIZED
+            - FORBIDDEN
+            - NOT_FOUND
+            - CONFLICT
+            - IDEMPOTENCY_CONFLICT
+            - PAYLOAD_TOO_LARGE
+            - UNSUPPORTED_MEDIA_TYPE
+            - DATABASE_UNAVAILABLE
+            - INTERNAL_ERROR
+        traceId:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string

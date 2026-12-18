@@ -23,3 +23,9 @@ const ALLOWED_TRANSITIONS: Record<EventStatus, readonly EventStatus[]> = {
 export function canTransition(from: EventStatus, to: EventStatus): boolean {
   return ALLOWED_TRANSITIONS[from].includes(to);
 }
+
+export {
+  canonicalizeJson,
+  CanonicalJsonError,
+  DEFAULT_CANONICAL_JSON_MAX_DEPTH,
+} from "./canonical-json.js";

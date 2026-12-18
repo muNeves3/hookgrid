@@ -14,6 +14,8 @@
     "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
+    "@hookgrid/contracts": "workspace:*",
+    "@hookgrid/domain": "workspace:*",
     "pg": "^8.23.1"
   },
   "devDependencies": {

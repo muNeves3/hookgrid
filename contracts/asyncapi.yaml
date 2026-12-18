@@ -1,0 +1,116 @@
+asyncapi: 3.0.0
+info:
+  title: HookGrid Webhook Messaging Contract
+  version: 0.2.0
+  description: >
+    Asynchronous event contract for envelopes persisted in the transactional
+    outbox and relayed to Kafka topics. Never includes HMAC signing secrets or
+    tenant API keys.
+
+defaultContentType: application/json
+
+channels:
+  webhooksFresh:
+    address: webhooks.fresh
+    description: >
+      Primary topic for newly accepted webhook deliveries. Partition key
+      (message_key) is the destination endpoint_id (UUID string) to preserve
+      per-endpoint ordering and fair partitioning.
+    messages:
+      webhookDeliveryEnqueued:
+        $ref: "#/components/messages/WebhookDeliveryEnqueued"
+
+operations:
+  enqueueFreshWebhook:
+    action: send
+    channel:
+      $ref: "#/components/channels/webhooksFresh"
+    summary: Persist outbox record and relay fresh webhook delivery to Kafka
+    messages:
+      - $ref: "#/components/channels/webhooksFresh/messages/webhookDeliveryEnqueued"
+
+components:
+  messages:
+    WebhookDeliveryEnqueued:
+      name: WebhookDeliveryEnqueued
+      title: Webhook Outbox Envelope
+      contentType: application/json
+      summary: Envelope written to outbox.payload and outbox.headers for webhooks.fresh
+      headers:
+        $ref: "#/components/schemas/WebhookOutboxHeaders"
+      payload:
+        $ref: "#/components/schemas/WebhookOutboxEnvelope"
+      bindings:
+        kafka:
+          key:
+            type: string
+            format: uuid
+            description: Destination endpoint_id used as Kafka message_key
+
+  schemas:
+    WebhookOutboxHeaders:
+      type: object
+      additionalProperties: false
+      required:
+        - event_id
+        - delivery_id
+        - tenant_id
+        - event_type
+        - traceparent
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        delivery_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+          minLength: 1
+          maxLength: 128
+        traceparent:
+          type: string
+          pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+          description: W3C Trace Context header propagated from Ingestion API
+
+    WebhookOutboxEnvelope:
+      type: object
+      additionalProperties: false
+      description: >
+        Delivery payload persisted in outbox.payload and published to
+        webhooks.fresh. Must never contain signing secrets or API keys.
+      required:
+        - deliveryId
+        - eventId
+        - tenantId
+        - endpointId
+        - eventType
+        - occurredAt
+        - data
+      properties:
+        deliveryId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        endpointId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          minLength: 1
+          maxLength: 128
+        occurredAt:
+          type: string
+          format: date-time
+        data:
+          type: object
+          additionalProperties: true
+          description: Original event payload JSON object submitted by the tenant

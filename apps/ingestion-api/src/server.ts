@@ -1,42 +1,51 @@
-import Fastify from "fastify";
-import { INITIAL_EVENT_STATUS } from "@hookgrid/domain";
+import { createPool } from "@hookgrid/persistence";
+import { buildApp } from "./app.js";
+import { loadConfig } from "./config.js";
 
-const PORT = Number(process.env.PORT ?? 3000);
-const HOST = process.env.HOST ?? "0.0.0.0";
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-const app = Fastify({
-  logger: {
-    level: process.env.LOG_LEVEL ?? "info",
-    redact: [
-      "req.headers.authorization",
-      'req.headers["x-api-key"]',
-      "*.secret",
-    ],
-  },
+const config = loadConfig();
+const pool = createPool({
+  connectionString: config.databaseUrl,
+  maxConnections: config.dbPoolMax,
 });
-
-app.get("/healthz", async () => {
-  return {
-    status: "ok",
-    service: "ingestion-api",
-    initialEventStatus: INITIAL_EVENT_STATUS,
-  };
-});
+const app = buildApp({ pool, config });
 
 let shuttingDown = false;
 
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
-  app.log.info({ signal }, "Shutting down gracefully");
-  await app.close();
-  process.exit(0);
+
+  app.log.info({ signal }, "Shutting down ingestion-api gracefully");
+
+  const forceExitTimer = setTimeout(() => {
+    app.log.error("Graceful shutdown timed out; forcing exit");
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExitTimer.unref();
+
+  try {
+    await app.close();
+    await pool.end();
+    clearTimeout(forceExitTimer);
+    process.exit(0);
+  } catch (err: unknown) {
+    app.log.error({ err }, "Error during graceful shutdown");
+    clearTimeout(forceExitTimer);
+    process.exit(1);
+  }
 }
 
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
-app.listen({ port: PORT, host: HOST }).catch((err: unknown) => {
+app.listen({ port: config.port, host: config.host }).catch(async (err: unknown) => {
   app.log.error({ err }, "Failed to start ingestion-api");
+  try {
+    await pool.end();
+  } catch {
+    // Ignore pool shutdown failure on startup crash.
+  }
   process.exit(1);
 });
