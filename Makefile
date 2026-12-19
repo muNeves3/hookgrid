@@ -1,6 +1,6 @@
 COMPOSE := docker compose -f infra/compose/docker-compose.yml
 
-.PHONY: up down build clean verify-fast verify test-chaos test-load dev-api dev-relay
+.PHONY: up down build clean verify-fast verify test-chaos test-load dev-api dev-relay dev-worker
 
 up:
 	$(COMPOSE) up -d
@@ -42,6 +42,15 @@ dev-relay:
 	else \
 		echo "Note: .env not found; using defaults from .env.example (copy .env.example to .env to customize)"; \
 		node --env-file=.env.example apps/outbox-relay/dist/main.js; \
+	fi
+
+dev-worker:
+	pnpm build
+	@if [ -f .env ]; then \
+		node --env-file=.env apps/delivery-worker/dist/main.js; \
+	else \
+		echo "Note: .env not found; using defaults from .env.example (copy .env.example to .env to customize)"; \
+		node --env-file=.env.example apps/delivery-worker/dist/main.js; \
 	fi
 
 .PHONY: ps logs migrate psql psql-ro kafka-topics reset-infra

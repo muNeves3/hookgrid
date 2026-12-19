@@ -8,6 +8,7 @@
   "references": [
     { "path": "../../modules/domain" },
     { "path": "../../modules/contracts" },
-    { "path": "../../modules/persistence" }
+    { "path": "../../modules/persistence" },
+    { "path": "../../modules/security-egress" }
   ]
 }

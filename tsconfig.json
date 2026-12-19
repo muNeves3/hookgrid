@@ -3,9 +3,11 @@
   "references": [
     { "path": "./modules/domain" },
     { "path": "./modules/contracts" },
+    { "path": "./modules/security-egress" },
     { "path": "./modules/persistence" },
     { "path": "./modules/messaging" },
     { "path": "./apps/ingestion-api" },
-    { "path": "./apps/outbox-relay" }
+    { "path": "./apps/outbox-relay" },
+    { "path": "./apps/delivery-worker" }
   ]
 }

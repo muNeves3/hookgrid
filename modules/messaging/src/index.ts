@@ -14,3 +14,11 @@ export {
   type MessagePublisher,
   type KafkaOutboxPublisherOptions,
 } from "./kafka-publisher.js";
+
+export {
+  KafkaWebhookConsumer,
+  type ConsumedWebhookMessage,
+  type WebhookMessageHandler,
+  type MessageConsumer,
+  type KafkaWebhookConsumerOptions,
+} from "./kafka-consumer.js";

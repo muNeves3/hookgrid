@@ -17,6 +17,7 @@ import {
   NotFoundError,
   parseTraceparent,
   formatTraceparent,
+  rotateEndpointSecretSchema,
   UnauthorizedError,
   updateEndpointSchema,
   ValidationError,
@@ -26,6 +27,7 @@ import {
   type EventWithSummaryResponse,
   type IngestEventResponse,
   type ListEndpointsResponse,
+  type RotateEndpointSecretResponse,
 } from "@hookgrid/contracts";
 import {
   checkDatabaseHealth,
@@ -36,6 +38,7 @@ import {
   findTenantByApiKeyHash,
   ingestEventWithOutbox,
   listEndpointsByTenant,
+  rotateEndpointSecret,
   updateEndpoint,
   type Pool,
 } from "@hookgrid/persistence";
@@ -299,6 +302,53 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         throw new NotFoundError("Endpoint not found");
       }
       return updated;
+    },
+  );
+
+  app.post(
+    "/endpoints/:endpointId/rotate-secret",
+    { preHandler: requireTenant },
+    async (request): Promise<RotateEndpointSecretResponse> => {
+      const tenantId = getRequiredTenantId(request);
+      const params = endpointIdParamSchema.parse(request.params);
+      const body = rotateEndpointSecretSchema.parse(request.body ?? {});
+
+      const signingSecret = generateSigningSecret();
+      const newSecretEncrypted = encryptSecret(
+        signingSecret,
+        config.secretEncryptionKey,
+      );
+      const previousSecretExpiresAt = new Date(
+        Date.now() + body.gracePeriodSeconds * 1000,
+      );
+
+      const rotated = await rotateEndpointSecret(pool, {
+        tenantId,
+        endpointId: params.endpointId,
+        newSecretEncrypted,
+        previousSecretExpiresAt,
+      });
+
+      if (rotated === null) {
+        throw new NotFoundError("Endpoint not found");
+      }
+
+      request.log.info(
+        {
+          trace_id: request.traceId,
+          span_id: request.spanId,
+          tenant_id: tenantId,
+          endpoint_id: rotated.id,
+        },
+        "Endpoint signing secret rotated",
+      );
+
+      return {
+        endpointId: rotated.id,
+        signingSecret,
+        previousSecretExpiresAt: rotated.previousSecretExpiresAt,
+        updatedAt: rotated.updatedAt,
+      };
     },
   );
 

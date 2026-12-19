@@ -35,3 +35,14 @@ export {
   type BackoffJitter,
   type BackoffPolicy,
 } from "./backoff.js";
+
+export {
+  SIGNATURE_VERSION,
+  DEFAULT_TIMESTAMP_TOLERANCE_SECONDS,
+  buildSignedPayload,
+  formatSignatureHeader,
+  parseSignatureHeader,
+  isTimestampWithinTolerance,
+  selectActiveSecrets,
+  type ActiveSecretsInput,
+} from "./webhook-signature.js";

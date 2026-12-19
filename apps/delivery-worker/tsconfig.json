@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../../modules/domain" },
+    { "path": "../../modules/contracts" },
+    { "path": "../../modules/persistence" },
+    { "path": "../../modules/messaging" },
+    { "path": "../../modules/security-egress" }
+  ]
+}

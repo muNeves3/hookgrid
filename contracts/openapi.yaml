@@ -252,6 +252,50 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /endpoints/{endpointId}/rotate-secret:
+    post:
+      operationId: rotateEndpointSecret
+      summary: Rotate an endpoint HMAC signing secret with a grace period
+      description: >
+        Atomically moves the current signing secret to previous_secret with an
+        expiration window and issues a new plaintext signing secret once.
+      tags: [Endpoints]
+      security:
+        - TenantApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/TraceparentHeader"
+        - $ref: "#/components/parameters/EndpointIdPath"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RotateEndpointSecretRequest"
+      responses:
+        "200":
+          description: Endpoint secret rotated
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RotateEndpointSecretResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /events:
     post:
       operationId: ingestEvent
@@ -382,6 +426,28 @@ components:
       schema:
         type: string
         enum: ["true", "false"]
+    WebhookEventId:
+      description: Outbound webhook header (X-HookGrid-Event-Id) identifying the ingested event
+      schema:
+        type: string
+        format: uuid
+    WebhookDeliveryId:
+      description: Outbound webhook header (X-HookGrid-Delivery-Id) identifying the delivery
+      schema:
+        type: string
+        format: uuid
+    WebhookTimestamp:
+      description: Outbound webhook header (X-HookGrid-Timestamp) Unix timestamp in seconds
+      schema:
+        type: string
+        pattern: "^[0-9]+$"
+    WebhookSignature:
+      description: >
+        Outbound webhook header (X-HookGrid-Signature) containing comma-separated
+        v1=<hmac_sha256_hex> signatures over "${timestamp}.${rawBody}"
+      schema:
+        type: string
+        pattern: "^v1=[0-9a-f]{64}(,v1=[0-9a-f]{64})*$"
 
   responses:
     BadRequest:
@@ -611,6 +677,34 @@ components:
             signingSecret:
               type: string
               description: Plaintext HMAC signing secret (returned only once upon creation)
+
+    RotateEndpointSecretRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        gracePeriodSeconds:
+          type: integer
+          minimum: 60
+          maximum: 604800
+          default: 86400
+          description: Duration in seconds during which the previous signing secret remains active
+
+    RotateEndpointSecretResponse:
+      type: object
+      required: [endpointId, signingSecret, previousSecretExpiresAt, updatedAt]
+      properties:
+        endpointId:
+          type: string
+          format: uuid
+        signingSecret:
+          type: string
+          description: New plaintext HMAC signing secret (returned only once upon rotation)
+        previousSecretExpiresAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     ListEndpointsResponse:
       type: object
