@@ -13,6 +13,7 @@ export const PROBLEM_CODES = [
   "PAYLOAD_TOO_LARGE",
   "UNSUPPORTED_MEDIA_TYPE",
   "DATABASE_UNAVAILABLE",
+  "BROKER_UNAVAILABLE",
   "INTERNAL_ERROR",
 ] as const;
 
@@ -199,5 +200,17 @@ export class DatabaseUnavailableError extends AppError {
       detail,
     });
     this.name = "DatabaseUnavailableError";
+  }
+}
+
+export class BrokerUnavailableError extends AppError {
+  constructor(detail = "Message broker is currently unavailable") {
+    super({
+      status: 503,
+      code: "BROKER_UNAVAILABLE",
+      title: "Service Unavailable",
+      detail,
+    });
+    this.name = "BrokerUnavailableError";
   }
 }

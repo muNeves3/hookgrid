@@ -1,11 +1,13 @@
 asyncapi: 3.0.0
 info:
   title: HookGrid Webhook Messaging Contract
-  version: 0.2.0
+  version: 0.3.0
   description: >
     Asynchronous event contract for envelopes persisted in the transactional
-    outbox and relayed to Kafka topics. Never includes HMAC signing secrets or
-    tenant API keys.
+    outbox and relayed to Kafka topics with at-least-once delivery semantics.
+    Downstream consumers must handle duplicate deliveries idempotently using
+    stable event_id and delivery_id identifiers. Never includes HMAC signing
+    secrets or tenant API keys.
 
 defaultContentType: application/json
 
@@ -13,9 +15,10 @@ channels:
   webhooksFresh:
     address: webhooks.fresh
     description: >
-      Primary topic for newly accepted webhook deliveries. Partition key
-      (message_key) is the destination endpoint_id (UUID string) to preserve
-      per-endpoint ordering and fair partitioning.
+      Primary topic for newly accepted webhook deliveries. Delivery semantics
+      are at-least-once; partition key (message_key) is always the destination
+      endpoint_id (UUID string) to preserve per-endpoint ordering and fair
+      partitioning.
     messages:
       webhookDeliveryEnqueued:
         $ref: "#/components/messages/WebhookDeliveryEnqueued"
@@ -52,12 +55,16 @@ components:
       type: object
       additionalProperties: false
       required:
+        - outbox_id
         - event_id
         - delivery_id
         - tenant_id
         - event_type
-        - traceparent
       properties:
+        outbox_id:
+          type: string
+          format: uuid
+          description: Unique identifier of the outbox record relayed to Kafka
         event_id:
           type: string
           format: uuid
@@ -74,7 +81,9 @@ components:
         traceparent:
           type: string
           pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
-          description: W3C Trace Context header propagated from Ingestion API
+          description: >
+            W3C Trace Context header propagated from Ingestion API via outbox.
+            Omitted if absent or malformed rather than propagating an invalid header.
 
     WebhookOutboxEnvelope:
       type: object

@@ -16,6 +16,7 @@ export {
   PayloadTooLargeError,
   UnsupportedMediaTypeError,
   DatabaseUnavailableError,
+  BrokerUnavailableError,
   type ProblemCode,
   type ProblemErrorItem,
   type ProblemDetails,
@@ -30,6 +31,8 @@ export {
 
 export {
   uuidSchema,
+  WEBHOOK_TOPICS,
+  webhookTopicSchema,
   idempotencyKeyHeaderSchema,
   createTenantSchema,
   tenantStatusSchema,
@@ -55,6 +58,7 @@ export {
   deliveryStatusSummarySchema,
   eventStatusSchema,
   eventWithSummaryResponseSchema,
+  type WebhookTopic,
   type CreateTenantInput,
   type TenantStatus,
   type EndpointStatus,

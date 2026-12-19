@@ -29,3 +29,9 @@ export {
   CanonicalJsonError,
   DEFAULT_CANONICAL_JSON_MAX_DEPTH,
 } from "./canonical-json.js";
+
+export {
+  computeBackoffMs,
+  type BackoffJitter,
+  type BackoffPolicy,
+} from "./backoff.js";

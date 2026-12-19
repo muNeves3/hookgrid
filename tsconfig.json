@@ -4,6 +4,8 @@
     { "path": "./modules/domain" },
     { "path": "./modules/contracts" },
     { "path": "./modules/persistence" },
-    { "path": "./apps/ingestion-api" }
+    { "path": "./modules/messaging" },
+    { "path": "./apps/ingestion-api" },
+    { "path": "./apps/outbox-relay" }
   ]
 }

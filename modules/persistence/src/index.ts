@@ -34,3 +34,14 @@ export {
   type IngestedEventRecord,
   type IngestEventWithOutboxResult,
 } from "./event-ingestion-repository.js";
+
+export {
+  processPendingOutboxBatch,
+  sanitizeErrorMessage,
+  type OutboxRecord,
+  type OutboxFailure,
+  type OutboxPublishBatchResult,
+  type OutboxBatchSummary,
+  type ProcessPendingOutboxBatchOptions,
+  type OutboxPublishBatchFn,
+} from "./outbox-repository.js";

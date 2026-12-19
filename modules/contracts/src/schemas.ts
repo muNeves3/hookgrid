@@ -3,6 +3,20 @@ import { EVENT_STATUSES } from "@hookgrid/domain";
 
 export const uuidSchema = z.uuid();
 
+export const WEBHOOK_TOPICS = {
+  fresh: "webhooks.fresh",
+  retry: "webhooks.retry",
+  dlq: "webhooks.dlq",
+} as const;
+
+export const webhookTopicSchema = z.enum([
+  WEBHOOK_TOPICS.fresh,
+  WEBHOOK_TOPICS.retry,
+  WEBHOOK_TOPICS.dlq,
+]);
+
+export type WebhookTopic = z.infer<typeof webhookTopicSchema>;
+
 export const idempotencyKeyHeaderSchema = z
   .string()
   .regex(

@@ -26,6 +26,9 @@ importers:
       fast-check:
         specifier: ^5.0.1
         version: 5.0.1
+      testcontainers:
+        specifier: ^12.2.3
+        version: 12.2.3(bare-buffer@3.7.4)(supports-color@7.2.0)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -54,6 +57,30 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  apps/outbox-relay:
+    dependencies:
+      '@hookgrid/contracts':
+        specifier: workspace:*
+        version: link:../../modules/contracts
+      '@hookgrid/domain':
+        specifier: workspace:*
+        version: link:../../modules/domain
+      '@hookgrid/messaging':
+        specifier: workspace:*
+        version: link:../../modules/messaging
+      '@hookgrid/persistence':
+        specifier: workspace:*
+        version: link:../../modules/persistence
+      fastify:
+        specifier: ^5.12.10
+        version: 5.12.10
+      pino:
+        specifier: ^10.4.0
+        version: 10.4.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   modules/contracts:
     dependencies:
       '@hookgrid/domain':
@@ -64,6 +91,15 @@ importers:
         version: 4.6.7
 
   modules/domain: {}
+
+  modules/messaging:
+    dependencies:
+      '@hookgrid/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      kafkajs:
+        specifier: ^2.2.4
+        version: 2.2.4
 
   modules/persistence:
     dependencies:
@@ -948,6 +984,10 @@ packages:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  kafkajs@2.2.4:
+    resolution: {integrity: sha512-j/YeapB1vfPT2iOIUn/vxdyKEuhuY2PxMBvf5JWux6iSaukAccrMtXEY/Lb7OvavDhOWME589bpLrEdnVHjfjA==}
+    engines: {node: '>=14.0.0'}
 
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
@@ -2459,6 +2499,8 @@ snapshots:
   json-stable-stringify-without-jsonify@1.0.1: {}
 
   json5@2.2.3: {}
+
+  kafkajs@2.2.4: {}
 
   keyv@5.6.0:
     dependencies:
