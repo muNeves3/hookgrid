@@ -8,8 +8,13 @@ import {
   parseTraceparent,
   PROBLEM_BASE_URI,
   problemDetailsSchema,
+  BrokerUnavailableError,
   IdempotencyConflictError,
   updateEndpointSchema,
+  rotateEndpointSecretSchema,
+  WEBHOOK_HEADERS,
+  WEBHOOK_TOPICS,
+  webhookTopicSchema,
 } from "../src/index.js";
 
 describe("parseTraceparent / formatTraceparent", () => {
@@ -228,5 +233,69 @@ describe("ProblemDetails / AppError", () => {
       code: "IDEMPOTENCY_CONFLICT",
       traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
     });
+  });
+
+  it("serializes BrokerUnavailableError to RFC 9457 ProblemDetails", () => {
+    const err = new BrokerUnavailableError();
+    const problem = err.toProblemDetails("/readyz");
+
+    expect(problemDetailsSchema.parse(problem)).toEqual({
+      type: `${PROBLEM_BASE_URI}/broker-unavailable`,
+      title: "Service Unavailable",
+      status: 503,
+      detail: err.detail,
+      instance: "/readyz",
+      code: "BROKER_UNAVAILABLE",
+    });
+  });
+});
+
+describe("WEBHOOK_TOPICS / webhookTopicSchema", () => {
+  it("accepts the three canonical webhook Kafka topics and rejects others", () => {
+    expect(WEBHOOK_TOPICS).toEqual({
+      fresh: "webhooks.fresh",
+      retry: "webhooks.retry",
+      dlq: "webhooks.dlq",
+    });
+    expect(webhookTopicSchema.parse(WEBHOOK_TOPICS.fresh)).toBe("webhooks.fresh");
+    expect(webhookTopicSchema.parse(WEBHOOK_TOPICS.retry)).toBe("webhooks.retry");
+    expect(webhookTopicSchema.parse(WEBHOOK_TOPICS.dlq)).toBe("webhooks.dlq");
+    expect(webhookTopicSchema.safeParse("webhooks.unknown").success).toBe(false);
+    expect(webhookTopicSchema.safeParse("").success).toBe(false);
+  });
+});
+
+describe("WEBHOOK_HEADERS / rotateEndpointSecretSchema", () => {
+  it("exports canonical outbound webhook header names", () => {
+    expect(WEBHOOK_HEADERS).toEqual({
+      eventId: "X-HookGrid-Event-Id",
+      deliveryId: "X-HookGrid-Delivery-Id",
+      timestamp: "X-HookGrid-Timestamp",
+      signature: "X-HookGrid-Signature",
+      traceparent: "traceparent",
+    });
+  });
+
+  it("validates gracePeriodSeconds bounds and default", () => {
+    expect(rotateEndpointSecretSchema.parse({})).toEqual({
+      gracePeriodSeconds: 86_400,
+    });
+    expect(
+      rotateEndpointSecretSchema.parse({ gracePeriodSeconds: 60 }),
+    ).toEqual({ gracePeriodSeconds: 60 });
+    expect(
+      rotateEndpointSecretSchema.parse({ gracePeriodSeconds: 604_800 }),
+    ).toEqual({ gracePeriodSeconds: 604_800 });
+
+    expect(
+      rotateEndpointSecretSchema.safeParse({ gracePeriodSeconds: 59 }).success,
+    ).toBe(false);
+    expect(
+      rotateEndpointSecretSchema.safeParse({ gracePeriodSeconds: 604_801 })
+        .success,
+    ).toBe(false);
+    expect(
+      rotateEndpointSecretSchema.safeParse({ extra: true }).success,
+    ).toBe(false);
   });
 });

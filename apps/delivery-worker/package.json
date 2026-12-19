@@ -1,0 +1,21 @@
+{
+  "name": "@hookgrid/delivery-worker",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hookgrid/contracts": "workspace:*",
+    "@hookgrid/domain": "workspace:*",
+    "@hookgrid/messaging": "workspace:*",
+    "@hookgrid/persistence": "workspace:*",
+    "@hookgrid/security-egress": "workspace:*",
+    "fastify": "^5.12.10",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/main.js",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
+  }
+}

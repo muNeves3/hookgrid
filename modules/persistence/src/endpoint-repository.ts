@@ -30,6 +30,25 @@ export interface ListEndpointsResult {
   nextCursor: string | null;
 }
 
+export interface RotateEndpointSecretParams {
+  tenantId: string;
+  endpointId: string;
+  newSecretEncrypted: string;
+  previousSecretExpiresAt: Date;
+}
+
+export interface RotatedEndpointSecretRecord {
+  id: string;
+  previousSecretExpiresAt: string;
+  updatedAt: string;
+}
+
+interface RotatedEndpointSecretRow {
+  id: string;
+  previous_secret_expires_at: string;
+  updated_at: string;
+}
+
 interface EndpointRow {
   id: string;
   tenant_id: string;
@@ -261,4 +280,39 @@ export async function updateEndpoint(
 
   const row = result.rows[0];
   return row === undefined ? null : mapEndpointRow(row);
+}
+
+export async function rotateEndpointSecret(
+  db: Queryable,
+  input: RotateEndpointSecretParams,
+): Promise<RotatedEndpointSecretRecord | null> {
+  const result = await db.query<RotatedEndpointSecretRow>(
+    `UPDATE endpoints
+     SET previous_secret_encrypted = signing_secret_encrypted,
+         previous_secret_expires_at = $3::timestamptz,
+         signing_secret_encrypted = $4,
+         updated_at = now()
+     WHERE id = $1 AND tenant_id = $2
+     RETURNING
+       id,
+       to_char(previous_secret_expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS previous_secret_expires_at,
+       to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at`,
+    [
+      input.endpointId,
+      input.tenantId,
+      input.previousSecretExpiresAt.toISOString(),
+      input.newSecretEncrypted,
+    ],
+  );
+
+  const row = result.rows[0];
+  if (row === undefined) {
+    return null;
+  }
+
+  return {
+    id: row.id,
+    previousSecretExpiresAt: row.previous_secret_expires_at,
+    updatedAt: row.updated_at,
+  };
 }

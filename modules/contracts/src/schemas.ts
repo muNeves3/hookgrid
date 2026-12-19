@@ -3,6 +3,28 @@ import { EVENT_STATUSES } from "@hookgrid/domain";
 
 export const uuidSchema = z.uuid();
 
+export const WEBHOOK_TOPICS = {
+  fresh: "webhooks.fresh",
+  retry: "webhooks.retry",
+  dlq: "webhooks.dlq",
+} as const;
+
+export const WEBHOOK_HEADERS = {
+  eventId: "X-HookGrid-Event-Id",
+  deliveryId: "X-HookGrid-Delivery-Id",
+  timestamp: "X-HookGrid-Timestamp",
+  signature: "X-HookGrid-Signature",
+  traceparent: "traceparent",
+} as const;
+
+export const webhookTopicSchema = z.enum([
+  WEBHOOK_TOPICS.fresh,
+  WEBHOOK_TOPICS.retry,
+  WEBHOOK_TOPICS.dlq,
+]);
+
+export type WebhookTopic = z.infer<typeof webhookTopicSchema>;
+
 export const idempotencyKeyHeaderSchema = z
   .string()
   .regex(
@@ -113,6 +135,16 @@ export const updateEndpointSchema = z
 
 export type UpdateEndpointInput = z.infer<typeof updateEndpointSchema>;
 
+export const rotateEndpointSecretSchema = z
+  .object({
+    gracePeriodSeconds: z.number().int().min(60).max(604_800).default(86_400),
+  })
+  .strict();
+
+export type RotateEndpointSecretInput = z.infer<
+  typeof rotateEndpointSecretSchema
+>;
+
 export const listEndpointsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().min(1).max(512).optional(),
@@ -216,6 +248,17 @@ export const createEndpointResponseSchema = endpointPublicSchema.extend({
 
 export type CreateEndpointResponse = z.infer<
   typeof createEndpointResponseSchema
+>;
+
+export const rotateEndpointSecretResponseSchema = z.object({
+  endpointId: uuidSchema,
+  signingSecret: z.string(),
+  previousSecretExpiresAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type RotateEndpointSecretResponse = z.infer<
+  typeof rotateEndpointSecretResponseSchema
 >;
 
 export const listEndpointsResponseSchema = z.object({
